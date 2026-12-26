@@ -132,7 +132,7 @@ function CleanAlert(src, data)
     return clean
 end
 
--- Calls done(url) exactly once. The alert is never held back longer than 4 seconds.
+-- Calls done(url) exactly once, with nil if no picture could be made.
 function TakeScreenshot(src, done)
     local finished = false
     local function finish(url)
@@ -141,11 +141,11 @@ function TakeScreenshot(src, done)
         done(url ~= "" and url or nil)
     end
 
-    if GetConvar('dispatch_webhook', '') == '' or GetResourceState('screenshot-basic') ~= 'started' then
+    if GetConvar('dispatch_api_key', '') == '' or GetResourceState('screenshot-basic') ~= 'started' then
         return finish()
     end
 
-    SetTimeout(4000, finish)
+    SetTimeout(10000, finish)
     exports['screenshot-basic']:requestClientScreenshot(src, { encoding = 'jpg', quality = 0.5 }, function(err, image)
         if err then return finish() end
         exports[GetCurrentResourceName()]:uploadScreenshot(image, finish)

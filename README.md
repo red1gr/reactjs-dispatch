@@ -11,7 +11,7 @@ RD-Dispatch is a dispatch system for QBCore-based FiveM servers. It detects crim
 - **Automatic Alerts:** Shooting, speeding, fights, car theft, explosions and downed players.
 - **Emergency Calls:** `/911` and `/311`, with anonymous versions `/911a` and `/311a`.
 - **Alert Cards:** A draggable React card with street, vehicle, plate and caller details.
-- **Screenshots:** Taken from the player and uploaded to Discord by the server.
+- **Screenshots:** Uploaded to Fivemanage (now Arkser) by the server. Alerts arrive first, pictures follow.
 - **Map Blips:** One blip per call, with its own sprite, colour and duration.
 - **Dispatch Menu:** A list of recent calls with one-click waypoints.
 - **No Dispatch Zones:** Areas where shooting does not send alerts.
@@ -38,10 +38,10 @@ RD-Dispatch is a dispatch system for QBCore-based FiveM servers. It detects crim
 
 3. **Server Configuration**
     ```cfg
-    set dispatch_webhook "YOUR_DISCORD_WEBHOOK_URL"
+    set dispatch_api_key "YOUR_FIVEMANAGE_API_KEY"
     ensure reactjs-dispatch
     ```
-    Keep the webhook in `server.cfg` only. Never commit it.
+    Keep the API key in `server.cfg` only. Never commit it.
 
 4. **Interface Build** (only if you change the React code)
     ```bash

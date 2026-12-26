@@ -56,13 +56,18 @@ function Box() {
   // When a new alert arrives from the server (SendAlert)
   useNuiEvent('SendAlert', (data) => {
     setCurrentIndex(alerts.length);
-    setAlerts([...alerts, data]);
+    setAlerts(current => [...current, data]);
     setVisible(true);
     clearTimeout(hideTimer.current);
     const seconds = Number(data.Time);
     if (seconds > 0) {
       hideTimer.current = setTimeout(() => setVisible(false), seconds * 1000);
     }
+  });
+
+  // The screenshot arrives after the alert itself.
+  useNuiEvent('SetImage', ({ id, image }) => {
+    setAlerts(current => current.map(alert => (alert.id === id ? { ...alert, Image: image, showimage: true } : alert)));
   });
 
   const showNext = () => setCurrentIndex(i => (alerts.length > 0 ? (i + 1) % alerts.length : 0));

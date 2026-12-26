@@ -321,6 +321,10 @@ RegisterNetEvent('reactjs:client:notify', function(data)
 end)
 
 
+RegisterNetEvent('reactjs:client:image', function(id, url)
+    if Config.UseImage then SendReactMessage('SetImage', { id = id, image = url }) end
+end)
+
 RegisterCommand("dispatchsetting", function()
     SetNuiFocus(true, true)
     SendReactMessage('SendAlert', {

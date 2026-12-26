@@ -14,6 +14,16 @@ local function getResponder(source)
     end
 end
 
+-- Send only to players whose job is listed, so call details stay private.
+local function sendToJobs(jobs, event, ...)
+    for _, Player in pairs(QBCore.Functions.GetQBPlayers()) do
+        local job = Player.PlayerData.job
+        if job and (lib.table.contains(jobs, job.type) or lib.table.contains(jobs, job.name)) then
+            TriggerClientEvent(event, Player.PlayerData.source, ...)
+        end
+    end
+end
+
 local function deliver(alert)
     callCount = callCount + 1
     alert.id = callCount
@@ -26,27 +36,22 @@ local function deliver(alert)
     end
     calls[#calls + 1] = alert
 
-    -- Send only to players whose job is listed, so call details stay private.
-    for _, Player in pairs(QBCore.Functions.GetQBPlayers()) do
-        local job = Player.PlayerData.job
-        if job and (lib.table.contains(alert.jobs, job.type) or lib.table.contains(alert.jobs, job.name)) then
-            TriggerClientEvent('reactjs:client:notify', Player.PlayerData.source, alert)
-        end
-    end
+    sendToJobs(alert.jobs, 'reactjs:client:notify', alert)
 end
-
 RegisterServerEvent('reactjs:server:notify', function(data)
     local src = source
     local alert = CleanAlert(src, data)
     if not alert then return end
 
+    -- Send the alert at once. The picture follows when the upload finishes.
+    deliver(alert)
+
     if data.screenshot == true and not alert.image then
         TakeScreenshot(src, function(url)
+            if not url then return end
             alert.image = url
-            deliver(alert)
+            sendToJobs(alert.jobs, 'reactjs:client:image', alert.id, url)
         end)
-    else
-        deliver(alert)
     end
 end)
 
