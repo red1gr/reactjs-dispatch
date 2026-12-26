@@ -14,6 +14,28 @@ local IMAGES = {
     yachtheist = "https://tse3.mm.bing.net/th?id=OIP.KiSbIDJRqcXqbKZ7PwE2ygHaEK&pid=Api&P=0&h=180"
 }
 
+-- Alerts this resource detects itself. They always happen where the player is standing.
+local DETECTED = {
+    shooting = true, vehicleshots = true, speeding = true, fight = true, carjack = true,
+    vehicletheft = true, explosion = true, civdown = true, officerdown = true
+}
+
+-- Compares a detected alert with what the server can see. Needs OneSync.
+local function isPlausible(ped, codeName)
+    if codeName == "shooting" then
+        return GetSelectedPedWeapon(ped) % 0x100000000 ~= GetHashKey("WEAPON_UNARMED") % 0x100000000
+    end
+    if codeName == "vehicleshots" then
+        return GetVehiclePedIsIn(ped, false) ~= 0
+    end
+    if codeName == "speeding" then
+        local vehicle = GetVehiclePedIsIn(ped, false)
+        -- 50 km/h leaves room for network delay; the client asks for 80 or more.
+        return vehicle ~= 0 and #GetEntityVelocity(vehicle) * 3.6 >= 50
+    end
+    return true
+end
+
 local function text(value, max)
     if type(value) == "string" and #value > 0 then return value:sub(1, max) end
 end
@@ -54,7 +76,15 @@ function CleanAlert(src, data)
     for _, job in pairs(data.jobs) do
         if #jobs < 10 and text(job, 30) then jobs[#jobs + 1] = text(job, 30) end
     end
-    if #jobs == 0 or not allowed(src, codeName) then return end
+    if #jobs == 0 then return end
+
+    local ped = GetPlayerPed(src)
+    if DETECTED[codeName] and ped ~= 0 then
+        if not isPlausible(ped, codeName) then return end
+        coords = GetEntityCoords(ped) -- never trust the position sent by the player
+    end
+
+    if not allowed(src, codeName) then return end
 
     local alert = type(data.alert) == "table" and data.alert or {}
     local info = Player.PlayerData.charinfo
