@@ -14,24 +14,42 @@ local function getResponder(source)
     end
 end
 
-RegisterServerEvent('reactjs:server:notify', function(data)
-    if type(data) ~= "table" or not data.coords or type(data.jobs) ~= "table"
-        or type(data.message) ~= "string" then return end
+local function deliver(alert)
     callCount = callCount + 1
-    data.id = callCount
-    data.time = os.time() * 1000
-    data.units = {}
-    data.responses = {}
+    alert.id = callCount
+    alert.time = os.time() * 1000
+    alert.units = {}
+    alert.responses = {}
 
     if #calls >= Config.MaxCallList then
         table.remove(calls, 1)
     end
+    calls[#calls + 1] = alert
 
-    calls[#calls + 1] = data
+    -- Send only to players whose job is listed, so call details stay private.
+    for _, Player in pairs(QBCore.Functions.GetQBPlayers()) do
+        local job = Player.PlayerData.job
+        if job and (lib.table.contains(alert.jobs, job.type) or lib.table.contains(alert.jobs, job.name)) then
+            TriggerClientEvent('reactjs:client:notify', Player.PlayerData.source, alert)
+        end
+    end
+end
 
-    TriggerClientEvent('reactjs:client:notify', -1, data)
-    
+RegisterServerEvent('reactjs:server:notify', function(data)
+    local src = source
+    local alert = CleanAlert(src, data)
+    if not alert then return end
+
+    if data.screenshot == true and not alert.image then
+        TakeScreenshot(src, function(url)
+            alert.image = url
+            deliver(alert)
+        end)
+    else
+        deliver(alert)
+    end
 end)
+
 
 -- Unit details come from the server, not from what the client sends.
 RegisterServerEvent('reactjs:server:attach', function(id)
