@@ -91,8 +91,8 @@ function CleanAlert(src, data)
 
     -- Identity always comes from the server, so nobody can pose as another player.
     if data.anonymous == true then
-        clean.name = text(data.name, 40)
-        clean.number = text(data.number, 40)
+        clean.name = locale('anon')
+        clean.number = locale('hidden_number')
     else
         if data.name then clean.name = info.firstname .. " " .. info.lastname end
         if data.number then clean.number = tostring(info.phone) end
