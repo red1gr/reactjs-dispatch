@@ -1,29 +1,23 @@
+import { useEffect, useRef } from 'react';
+
+// Subscribes once and always calls the latest callback.
 export function useNuiEvent(eventName, callback) {
-	window.addEventListener("message", (event) => {
-		if (event.data?.action === eventName) {
-			callback(event.data.data);
-		}
-	});
+	const saved = useRef(callback);
+	saved.current = callback;
+
+	useEffect(() => {
+		const listener = (event) => {
+			if (event.data?.action === eventName) saved.current(event.data.data);
+		};
+		window.addEventListener('message', listener);
+		return () => window.removeEventListener('message', listener);
+	}, [eventName]);
 }
 
 export function fetchNui(name, data = {}) {
-  return new Promise((resolve, reject) => {
-    function callback(event) {
-      if (event.data && event.data.type === `${name}:response`) {
-        window.removeEventListener('message', callback);
-        resolve(event.data.payload);
-      }
-    }
-
-    window.addEventListener('message', callback);
-
-    fetch(`https://${GetParentResourceName()}/${name}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-      body: JSON.stringify(data),
-    }).catch((error) => {
-      window.removeEventListener('message', callback);
-      reject(error);
-    });
-  });
+	return fetch(`https://${GetParentResourceName()}/${name}`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+		body: JSON.stringify(data),
+	}).then((response) => response.json());
 }

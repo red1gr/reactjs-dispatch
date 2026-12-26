@@ -7,21 +7,6 @@ function SendReactMessage(action, data)
   SendNUIMessage({action = action, data = data})
 end
 
-RegisterNUICallback("closeBox", function(_, cb)
-	print('closeBox called.')
-  toggleNuiFrame(false)
-  cb({})
-end)
-
-RegisterCommand("ui", function()
-  SendReactMessage('SendAlert', {
-    AlertName   = "HUMAINE LABS ROBBERY",
-    Image       = "https://i.playground.ru/i/wiki/28686/content/pfbqmv3s.png",
-    Description = "ITS FLENJjnsnfuuagnunr", -- fixed typo
-    Time        = "NOW"
-  })
-end)
-
 local blips = {}
 local radius2 = {}
 local alertsMuted = false
@@ -64,19 +49,6 @@ local function toggleUI(show)
 end
 
 
-RegisterCommand("showdispatch", function()
-    local calls = lib.callback.await('reactjs:callback:getCalls', false)
-    if #calls == 0 then
-        lib.notify({ description = locale('no_calls'), type = 'error' })
-        return
-    end
-
-    SetNuiFocus(true, true)
-    SendNUIMessage({
-        action = "showdispatch",
-        data = calls  
-    })
-end, false)
 
 RegisterNUICallback('setWaypoint', function(data, cb)
   if data.x and data.y then
@@ -102,6 +74,7 @@ local function removeZones()
 end
 
 local function createZones()
+     removeZones()
      if Config.Locations['NoDispatchZones'][1] then
     	for _, nodispatch in pairs(Config.Locations["NoDispatchZones"]) do
             local nodispatchZone = lib.zones.box({
@@ -124,6 +97,7 @@ end
 -- Player and job setup
 local function setupDispatch()
     local playerInfo = QBCore.Functions.GetPlayerData()
+    if not playerInfo or not playerInfo.job then return end
     PlayerData = {
         charinfo = playerInfo.charinfo,
         metadata = { callsign = playerInfo.metadata.callsign },
@@ -147,7 +121,6 @@ end
 local function createBlipData(coords, radius, sprite, color, scale, flash)
     local blip = AddBlipForCoord(coords.x, coords.y, coords.z)
     local rBlip = AddBlipForRadius(coords.x, coords.y, coords.z, radius)
-    TriggerServerEvent("InteractSound_SV:PlayOnSource", "Lose_1st", 0.25)
     SetBlipFlashes(blip, flash)
     SetBlipSprite(blip, sprite or 161)
     SetBlipHighDetail(blip, true)
@@ -162,17 +135,15 @@ local function createBlipData(coords, radius, sprite, color, scale, flash)
 end
 
 local function createBlip(data, info)
-    local sprite = info.sprite or info.alert.sprite or 161
-    local color = info.color or info.alert.color or 84
-    local scale = info.scale or info.alert.scale or 1.0
+    local sprite = info.sprite or 161
+    local color = info.color or 84
+    local scale = info.scale or 1.0
     local flash = info.flash or false
     local radiusAlpha = 128
-    local timer = ((info.length or info.alert.length) * 60000) / radiusAlpha
-    TriggerServerEvent("InteractSound_SV:PlayOnSource","dispatch", 0.25)
-    local x, y = data.coords.x, data.coords.y
-    local blip, radiusBlip = createBlipData({ x = x, y = y, z = data.coords.z }, info.radius, sprite, color, scale, flash)
-    if Config.UseSound then 
-        TriggerServerEvent("InteractSound_SV:PlayOnSource", "panic", 0.25)
+    local timer = math.floor(((info.length or 2) * 60000) / radiusAlpha)
+    local blip, radiusBlip = createBlipData(data.coords, info.radius or 0.0, sprite, color, scale, flash)
+    if Config.UseSound then
+        TriggerServerEvent("InteractSound_SV:PlayOnSource", info.sound or "dispatch", 0.25)
     end
     blips[data.id] = blip
     radius2[data.id] = radiusBlip
@@ -183,7 +154,7 @@ local function createBlip(data, info)
 
     while radiusAlpha > 0 do
         Wait(timer)
-        radiusAlpha = math.max(0, radiusAlpha - 1)
+        radiusAlpha = radiusAlpha - 1
         SetBlipAlpha(radiusBlip, radiusAlpha)
     end
 
@@ -198,25 +169,13 @@ local function addBlip(data, blipData)
 end
 
 
-local function setWaypoint()
-    if not isJobValid(PlayerData.job.type) or not IsOnDuty() then return end
-    if waypointCooldown then return end
-
-    -- Ask UI for currently selected alert
-    SendNUIMessage({ action = "getCurrentAlert" })
-end
-
-
 Citizen.CreateThread(function()
     while true do
         Citizen.Wait(0)
 
-        if IsControlJustReleased(0, 38) then -- E key
-            if not isJobValid(PlayerData.job.type) or not IsOnDuty() then
-                lib.notify({ description = "You can't set waypoint now.", type = "error" })
-            else
-                SendNUIMessage({ action = "getCurrentAlert" })
-            end
+        -- Stay silent for everyone else: E is also used for doors, shops, etc.
+        if IsControlJustReleased(0, 38) and PlayerData.job and isJobValid(PlayerData.job and PlayerData.job.type) and IsOnDuty() then
+            SendNUIMessage({ action = "getCurrentAlert" })
         end
     end
 end)
@@ -227,11 +186,11 @@ RegisterNUICallback('receiveSelectedAlert', function(data, cb)
         return cb({ success = false })
     end
 
-    if not isJobValid(PlayerData.job.type) or not IsOnDuty() then
+    if not isJobValid(PlayerData.job and PlayerData.job.type) or not IsOnDuty() then
         return cb({ success = false })
     end
 
-    if not lib.table.contains(data.jobs, PlayerData.job.type) then
+    if not isJobValid(data.jobs) then
         return cb({ success = false })
     end
 
@@ -265,24 +224,22 @@ RegisterKeyMapping("alertPrev", "Previous Alert", "keyboard", "LEFT") -- Left ar
 
 
 
+RegisterCommand("showdispatch", function()
+    if isJobValid(PlayerData.job and PlayerData.job.type) and IsOnDuty() then toggleUI(true) end
+end, false)
+
 lib.addKeybind({
     name = 'OpenDispatchMenu',
     description = 'Open Dispatch Menu',
     defaultKey = Config.OpenDispatchMenu,
     onPressed = function()
-        if isJobValid(PlayerData.job.type) then toggleUI(true) end
+        if isJobValid(PlayerData.job and PlayerData.job.type) then toggleUI(true) end
     end,
 })
 
 -- Events
-RegisterNetEvent('reactjs:client:notify', function(data)
-    if alertsDisabled or not isJobValid(data.jobs) or not IsOnDuty() then return end
-    data.alertTime = data.alertTime or Config.AlertTime
-    addBlip(data, Config.Blips[data.codeName] or data.alert)
-end)
-
 RegisterNetEvent("reactjs:client:openMenu", function(data)
-    if isJobValid(PlayerData.job.type) and IsOnDuty() then
+    if isJobValid(PlayerData.job and PlayerData.job.type) and IsOnDuty() then
         toggleUI(true)
     end
 end)
@@ -303,23 +260,12 @@ AddEventHandler('onResourceStop', function(resource)
 end)
 
 
-local lastScreenshotUrl = nil
-
-RegisterNetEvent('screenshot:receiveUrl')
-AddEventHandler('screenshot:receiveUrl', function(url)
-    lastScreenshotUrl = url
-end)
-
-
-RegisterNetEvent('reactjs:client:notify', function(data, source)
+RegisterNetEvent('reactjs:client:notify', function(data)
     if data.alertTime == nil then data.alertTime = Config.AlertTime end
-    local timer = data.alertTime * 1000
 
     if alertsDisabled then return end
     if not isJobValid(data.jobs) then return end
     if not IsOnDuty() then return end
-
-    timerCheck = true
 
     -- Build a more detailed description from all possible fields
     local descriptionParts = {}
@@ -358,52 +304,22 @@ RegisterNetEvent('reactjs:client:notify', function(data, source)
 
     local description = table.concat(descriptionParts, " | ")
 
-    local function sendAlert(imageUrl)
-        SendReactMessage('SendAlert', {
-            AlertName = (data.code or '10-80') .. " - " .. (data.message or ""),
-            Image = imageUrl,
-            Description = description,
-            Time = tostring(data.alertTime or "NOW"),
-            coords = data.coords or { x = 0, y = 0 }, -- make sure coords exists
-            id = data.id or 0,                        -- some unique alert ID
-            jobs = data.jobs or {},
-            showimage = Config.UseImage
-        })
+    local hasImage = data.image ~= nil and data.image ~= ""
 
-        -- Add blip on map - prefer a config blip for the codeName or fallback to alert data
-        addBlip(data, Config.Blips[data.codeName] or data.alert)
+    SendReactMessage('SendAlert', {
+        AlertName = (data.code or '10-80') .. " - " .. (data.message or ""),
+        Image = hasImage and data.image or nil,
+        Description = description,
+        Time = tostring(data.alertTime),
+        coords = data.coords,
+        id = data.id,
+        jobs = data.jobs,
+        showimage = Config.UseImage and hasImage
+    })
 
-        -- RespondToDispatch:disable(false)
-        -- OpenDispatchMenu:disable(true)
-
-        local startTime = GetGameTimer()
-        while timerCheck do
-            Wait(1000)
-
-            local currentTime = GetGameTimer()
-            local elapsed = currentTime - startTime
-
-            if elapsed >= timer then
-                break
-            end
-        end
-
-        timerCheck = false
-        -- OpenDispatchMenu:disable(false)
-        -- RespondToDispatch:disable(true)
-    end
-
-    if data.image == nil or data.image == "" then
-        local image = lastScreenshotUrl
-        sendAlert(image)
-    else
-        sendAlert(data.image)
-    end
-
+    addBlip(data, Config.Blips[data.codeName] or data.alert or {})
 end)
 
-
-    
 
 RegisterCommand("dispatchsetting", function()
     SetNuiFocus(true, true)

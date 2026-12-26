@@ -26,7 +26,8 @@ end
 
 function IsOnDuty()
     if Config.OnDutyOnly then
-        if QBCore.Functions.GetPlayerData().job.onduty then
+        local job = QBCore.Functions.GetPlayerData().job
+        if job and job.onduty then
             return true
         else
             return false

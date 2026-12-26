@@ -19,7 +19,7 @@ function Box() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [position, setPosition] = useState(getInitialPosition);
   const dragging = useRef(false);
-  const alertSoundRef = useRef(null); 
+  const hideTimer = useRef(null);
   const offset = useRef({ x: 0, y: 0 });
   const handleMouseDown = (e) => {
     dragging.current = true;
@@ -40,6 +40,7 @@ function Box() {
   };
 
   const handleMouseUp = () => {
+    if (!dragging.current) return;
     dragging.current = false;
     fetchNui('draggingdone');
   };
@@ -54,15 +55,18 @@ function Box() {
   }, []);
   // When a new alert arrives from the server (SendAlert)
   useNuiEvent('SendAlert', (data) => {
-    setAlerts(prevAlerts => {
-      const newAlerts = [...prevAlerts, data];
-      setCurrentIndex(newAlerts.length - 1); // jump to the latest alert
-      return newAlerts;
-    });
+    setCurrentIndex(alerts.length);
+    setAlerts([...alerts, data]);
     setVisible(true);
-    
-    
+    clearTimeout(hideTimer.current);
+    const seconds = Number(data.Time);
+    if (seconds > 0) {
+      hideTimer.current = setTimeout(() => setVisible(false), seconds * 1000);
+    }
   });
+
+  const showNext = () => setCurrentIndex(i => (alerts.length > 0 ? (i + 1) % alerts.length : 0));
+  const showPrevious = () => setCurrentIndex(i => (alerts.length > 0 ? (i - 1 + alerts.length) % alerts.length : 0));
 
   // Handle all window messages here: nextAlert, prevAlert, getCurrentAlert
   useEffect(() => {
@@ -71,15 +75,15 @@ function Box() {
 
       switch (event.data.action) {
         case "nextAlert":
-          setCurrentIndex(i => (alerts.length > 0 ? (i + 1) % alerts.length : 0));
+          showNext();
           break;
 
         case "prevAlert":
-          setCurrentIndex(i => (alerts.length > 0 ? (i - 1 + alerts.length) % alerts.length : 0));
+          showPrevious();
           break;
 
         case "getCurrentAlert":
-          if (alerts.length > 0) {
+          if (visible && alerts.length > 0) {
             const selectedAlert = alerts[currentIndex];
             fetchNui('receiveSelectedAlert', selectedAlert);
           }
@@ -92,24 +96,7 @@ function Box() {
 
     window.addEventListener('message', handleNuiMessage);
     return () => window.removeEventListener('message', handleNuiMessage);
-  }, [alerts, currentIndex]);
-
-  // Automatically notify server of alert change (set waypoint)
-  // useEffect(() => {
-  //   if (alerts.length > 0) {
-  //     const selectedAlert = alerts[currentIndex];
-  //     fetchNui('receiveSelectedAlert', selectedAlert);
-  //   }
-  // }, [currentIndex, alerts]);
-
-  const CloseUI = () => {
-    setVisible(false);
-    setAlerts([]);
-    setCurrentIndex(0);
-    fetchNui('closeBox')
-      .then(() => console.log("box is now closed :)"))
-      .catch(() => console.log("t'was unable to close the box :("));
-  };
+  }, [alerts, currentIndex, visible]);
 
   if (!visible || alerts.length === 0) return null;
   const alertData = alerts[currentIndex];
@@ -146,8 +133,8 @@ function Box() {
         </div>
       </div>  
         <div className="alert-controls">
-          <button>⟵</button>
-          <button>⟶</button>
+          <button onClick={showPrevious}>⟵</button>
+          <button onClick={showNext}>⟶</button>
         </div>
       </main>
 

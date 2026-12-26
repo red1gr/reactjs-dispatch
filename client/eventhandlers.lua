@@ -32,7 +32,7 @@ AddEventHandler('CEventGunShot', function(witnesses, ped)
     WaitTimer('Shooting', function()
         if cache.ped ~= ped then return end
 
-        if PlayerData.job.type == 'leo' then
+        if PlayerData.job?.type == 'leo' then
             if not Config.Debug then
                 return
             end
@@ -41,9 +41,9 @@ AddEventHandler('CEventGunShot', function(witnesses, ped)
         if witnesses and not isPedAWitness(witnesses, ped) then return end
 
         if cache.vehicle then
-            exports['reactjs']:VehicleShooting()
+            exports[GetCurrentResourceName()]:VehicleShooting()
         else
-            exports['reactjs']:Shooting()
+            exports[GetCurrentResourceName()]:Shooting()
         end
     end)
     
@@ -55,7 +55,7 @@ AddEventHandler('CEventShockingSeenMeleeAction', function(witnesses, ped)
         if cache.ped ~= ped then return end
         if witnesses and not isPedAWitness(witnesses, ped) then return end
         if not IsPedInMeleeCombat(ped) then return end
-        exports['reactjs']:Fight()
+        exports[GetCurrentResourceName()]:Fight()
     end)
 end)
 
@@ -63,7 +63,7 @@ AddEventHandler('CEventPedJackingMyVehicle', function(_, ped)
     WaitTimer('Autotheft', function()
         if cache.ped ~= ped then return end
         local vehicle = GetVehiclePedIsUsing(ped, true)
-        exports['reactjs']:CarJacking(vehicle)
+        exports[GetCurrentResourceName()]:CarJacking(vehicle)
     end)
 end)
 
@@ -71,14 +71,14 @@ AddEventHandler('CEventShockingCarAlarm', function(_, ped)
     WaitTimer('Autotheft', function()
         if cache.ped ~= ped then return end
         local vehicle = GetVehiclePedIsUsing(ped, true)
-        exports['reactjs']:VehicleTheft(vehicle)
+        exports[GetCurrentResourceName()]:VehicleTheft(vehicle)
     end)
 end)
 
 AddEventHandler('CEventExplosionHeard', function(witnesses, ped)
     if witnesses and not isPedAWitness(witnesses, ped) then return end
     WaitTimer('Explosion', function()
-        exports['reactjs']:Explosion()
+        exports[GetCurrentResourceName()]:Explosion()
     end)
 end)
 
@@ -90,10 +90,10 @@ AddEventHandler('gameEventTriggered', function(name, args)
         if not victim or victim ~= cache.ped then return end
         if not isDead then return end
 
-        if PlayerData.job.type == 'leo' then
-            exports['reactjs']:OfficerDown()
+        if PlayerData.job?.type == 'leo' then
+            exports[GetCurrentResourceName()]:OfficerDown()
         else
-            exports['reactjs']:InjuriedPerson()
+            exports[GetCurrentResourceName()]:InjuriedPerson()
         end
     end)
 end)
@@ -125,11 +125,13 @@ for i = 1, #SpeedingEvents do
             end
             if cache.ped ~= ped then return end
 
-            if PlayerData.job.type == 'leo' then
+            if PlayerData.job?.type == 'leo' then
                 if not Config.Debug then
                     return
                 end
             end
+
+            if not cache.vehicle then return end
 
             local vehicleClass = GetVehicleClass(cache.vehicle)
             if exemptVehicleClass[vehicleClass] then return end
@@ -138,7 +140,7 @@ for i = 1, #SpeedingEvents do
 
             if cache.ped ~= GetPedInVehicleSeat(cache.vehicle, -1) then return end
 
-            exports['reactjs']:SpeedingVehicle()
+            exports[GetCurrentResourceName()]:SpeedingVehicle()
             SpeedTrigger = GetGameTimer()
         end)
     end)
